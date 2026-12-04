@@ -1,0 +1,63 @@
+# Runs in the public repository lukaszbel/gentree-download (copied there by publikuj.yml on every release).
+# After each push of a new version: a GitHub Release with the installer as an asset – GitHub counts the downloads
+# of release assets (not of files in the repository), so this gives the number of downloads per version.
+# Two assets, one file: Gentree-Setup.exe (old links: releases/latest/download/Gentree-Setup.exe in program 1.01 and on
+# the website) and Gentree-Setup-<version without "v">.exe (since 1.02: version.json "url" and the README; the customer
+# sees the version in the downloaded file name). The repository itself keeps only Gentree-Setup.exe. Downloads per
+# version = the sum over both assets.
+# Only the newest version and the stable one before it are public: older releases become drafts (hidden, the
+# installer and its download count stay – visible to the owner, e.g. `gh api repos/lukaszbel/gentree-download/releases`). Uses the repository's own token.
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release with the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json; print(json.load(open('version.json'))['version'])")
+          # the same installer under the versioned name (a copy on the runner only, not committed)
+          SETUP="Gentree-Setup-${V#v}.exe"
+          cp Gentree-Setup.exe "$SETUP"
+          if gh release view "$V" >/dev/null 2>&1; then
+            # the release exists (a re-run, or made before 1.02): add the versioned asset when it is missing
+            if gh release view "$V" --json assets --jq '.assets[].name' | grep -qxF "$SETUP"; then
+              echo "Release $V already exists"
+            else
+              gh release upload "$V" "$SETUP" && echo "Release $V: added $SETUP"
+            fi
+            exit 0
+          fi
+          awk '/^## /{n++} n==1' NOWOSCI.md | sed '1d' > notes.md
+          U=$(python3 -c "import json; print(json.load(open('version.json')).get('url', ''))")
+          case "$U" in */"$V/$SETUP") ;; *) echo "::warning::version.json url ($U) is not the asset $V/$SETUP" ;; esac
+          # a beta (v0.50-beta): a pre-release, not „latest” – the website's button keeps the last release; the program finds the
+          # beta through version.json
+          case "$V" in
+            *-beta*) gh release create "$V" Gentree-Setup.exe "$SETUP" --title "Gentree $V (beta)" --notes-file notes.md --prerelease --latest=false ;;
+            *) gh release create "$V" Gentree-Setup.exe "$SETUP" --title "Gentree $V" --notes-file notes.md --latest ;;
+          esac
+      - name: Hide older versions (drafts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json; print(json.load(open('version.json'))['version'])")
+          gh release view "$V" >/dev/null 2>&1 || exit 0          # the new release must exist before the old ones go
+          case "$V" in *-beta*) echo "Beta: the release stays public"; exit 0 ;; esac
+          # the previous stable release stays public too: the website (/pobierz/, address cached up to a minute) and the
+          # raw version.json (cached by GitHub up to 5 minutes) may still point at its versioned file for a while
+          PREV=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq "[.[] | select(.draft | not) | select(.prerelease | not) | select(.tag_name != \"$V\")] | sort_by(.created_at) | last | .tag_name // \"\"")
+          echo "Previous stable release stays public: ${PREV:-none}"
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' |
+            while read -r t; do
+              [ "$t" = "$V" ] && continue
+              [ "$t" = "$PREV" ] && continue
+              gh release edit "$t" --draft=true && echo "Ukryte: $t"
+            done
