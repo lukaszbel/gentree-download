@@ -1,0 +1,45 @@
+name: Aplikacja na telefon (Android)
+description: Błąd albo pomysł dotyczący aplikacji Gentree ze Sklepu Google Play
+title: "[Telefon] "
+labels: ["aplikacja mobilna"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dziękuję za zgłoszenie! **Zgłoszenia są publiczne** – nie wpisuj danych osób żyjących ani innych prywatnych
+        informacji z drzewa. Zrzut ekranu możesz dołączyć w polu opisu – najpierw zasłoń dane osób żyjących.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Rodzaj zgłoszenia
+      options:
+        - Błąd
+        - Pomysł
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Wersja aplikacji
+      description: Sklep Play → Gentree → Informacje o aplikacji (na dole) albo Ustawienia telefonu → Aplikacje → Gentree
+      placeholder: 1.04.0
+  - type: input
+    id: phone
+    attributes:
+      label: Telefon i wersja Androida
+      placeholder: Samsung Galaxy S23, Android 15
+  - type: textarea
+    id: description
+    attributes:
+      label: Co się stało albo co chcesz móc zrobić?
+      description: Przy błędzie przepisz komunikat, jeśli się pojawił.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Jak to powtórzyć? (przy błędzie)
+      placeholder: |
+        1. Otwieram …
+        2. Dotykam …
+        3. Widzę …
